@@ -1,0 +1,29 @@
+import { WebPlugin } from "@capacitor/core";
+
+import type { NfcAvailabilityStatus } from "./definitions";
+
+export class SeigetagNfcWeb extends WebPlugin {
+  async isSupported(): Promise<{ supported: boolean; enabled?: boolean }> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async getStatus(): Promise<{ status: NfcAvailabilityStatus }> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async showSettings(): Promise<void> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async startSession(): Promise<void> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async stopSession(): Promise<void> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async writeNdef(): Promise<void> {
+    throw this.unavailable("NFC is not available on web");
+  }
+}
