@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfcv;
+package com.seigetag.plugins.nfc;
 
 import android.app.Activity;
 import android.app.PendingIntent;
@@ -527,7 +527,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
                 lock.unlock();
 
                 try {
-                    NdefMessage message = NfcANdefHelper.messageFromJson(records);
+                    NdefMessage message = NdefJsonBridge.messageFromJson(records);
                     if (ndef != null) {
                         if (!ndef.isConnected()) {
                             ndef.connect();
@@ -671,7 +671,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
                 connectedTagId = tagId.clone();
                 endDiscoveringLocked();
                 if (canEmitForEpochLocked(discoveryEpoch)) {
-                    emitTagDiscovered(tagId, family, NfcANdefHelper.recordsToJson(message));
+                    emitTagDiscovered(tagId, family, NdefJsonBridge.recordsToJson(message));
                 }
             } finally {
                 lock.unlock();

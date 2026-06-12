@@ -172,7 +172,7 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
         }
 
         do {
-            let message = try NfcANdefHelper.messageFromJson(records)
+            let message = try NdefJsonBridge.messageFromJson(records)
             ndefTag?.writeNDEF(message) { error in
                 if let error {
                     call.reject("NDEF write failed", nil, error)
@@ -323,7 +323,7 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
                     level: "info",
                     message: "NDEF read (\(elapsedMs) ms)"
                 )
-                event["ndefMessage"] = NfcANdefHelper.recordsToJson(message)
+                event["ndefMessage"] = NdefJsonBridge.recordsToJson(message)
             }
 
             self.lock.lock()

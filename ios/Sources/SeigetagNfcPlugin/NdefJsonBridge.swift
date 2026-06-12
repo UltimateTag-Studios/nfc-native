@@ -1,7 +1,9 @@
 import CoreNFC
 import Foundation
 
-enum NfcANdefHelper {
+/// Converts NDEF messages to/from the JSON record shape used by the Capacitor bridge.
+/// Tag-family agnostic — NFC-A and NFC-V both use the same NDEF record format.
+enum NdefJsonBridge {
     static func recordsToJson(_ message: NFCNDEFMessage?) -> [[String: Any]] {
         guard let message else {
             return []

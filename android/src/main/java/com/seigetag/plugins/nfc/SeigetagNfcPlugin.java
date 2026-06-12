@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfcv;
+package com.seigetag.plugins.nfc;
 
 import android.nfc.NfcAdapter;
 import com.getcapacitor.JSObject;

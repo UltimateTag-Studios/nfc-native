@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.seigetag.plugins.nfcv" >
+    package="com.seigetag.plugins.nfc" >
 
     <uses-sdk android:minSdkVersion="24" />
 

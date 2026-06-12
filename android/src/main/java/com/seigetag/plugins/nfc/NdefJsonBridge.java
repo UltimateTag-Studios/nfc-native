@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfcv;
+package com.seigetag.plugins.nfc;
 
 import android.nfc.NdefMessage;
 import android.nfc.NdefRecord;
@@ -10,10 +10,10 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** NDEF JSON conversion for NFC-A tags only (NFC-V uses ISO15693 block I/O). */
-final class NfcANdefHelper {
+/** Converts NDEF messages to/from the JSON record shape used by the Capacitor bridge. */
+final class NdefJsonBridge {
 
-    private NfcANdefHelper() {}
+    private NdefJsonBridge() {}
 
     static JSArray recordsToJson(NdefMessage message) {
         JSArray records = new JSArray();
