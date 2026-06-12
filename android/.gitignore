@@ -1,0 +1,6 @@
+# Gradle
+.gradle/
+build/
+
+# Local SDK path
+local.properties

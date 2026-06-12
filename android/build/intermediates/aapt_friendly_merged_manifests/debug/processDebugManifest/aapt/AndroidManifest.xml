@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.seigetag.plugins.nfc" >
-
-    <uses-sdk android:minSdkVersion="24" />
-
-    <uses-permission android:name="android.permission.NFC" />
-
-</manifest>
