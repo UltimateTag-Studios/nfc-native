@@ -135,6 +135,22 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
         }
     }
 
+    func prepareForNextTag(_ call: CAPPluginCall) {
+        sessionQueue.async {
+            self.awaitDiscoveryIdle()
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            guard self.sessionPhase == .listening else {
+                call.reject("NFC session is not listening")
+                return
+            }
+            self.closeConnectedTagLocked()
+            self.lastNotifiedTagId = []
+            self.host?.notifyDiagnostic(level: "info", message: "Ready for next tag")
+            call.resolve()
+        }
+    }
+
     func writeNdef(_ call: CAPPluginCall) {
         lock.lock()
         guard isSessionLiveLocked() else {

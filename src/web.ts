@@ -23,6 +23,10 @@ export class SeigetagNfcWeb extends WebPlugin {
     throw this.unavailable("NFC is not available on web");
   }
 
+  async prepareForNextTag(): Promise<void> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
   async writeNdef(): Promise<void> {
     throw this.unavailable("NFC is not available on web");
   }

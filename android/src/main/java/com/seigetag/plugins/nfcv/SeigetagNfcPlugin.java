@@ -49,24 +49,34 @@ public class SeigetagNfcPlugin extends Plugin {
 
                     @Override
                     public void notifyTagDiscovered(JSObject event) {
-                        if (getActivity() != null) {
-                            getActivity()
-                                .runOnUiThread(
-                                    () -> notifyListeners("tagDiscovered", event));
-                        } else {
-                            notifyListeners("tagDiscovered", event);
+                        if (getActivity() == null || getBridge() == null) {
+                            return;
                         }
+                        getActivity()
+                            .runOnUiThread(
+                                () -> {
+                                    if (getBridge() != null) {
+                                        notifyListeners("tagDiscovered", event);
+                                    }
+                                });
                     }
 
                     @Override
                     public void notifyDiagnostic(String level, String message) {
+                        if (getBridge() == null) {
+                            return;
+                        }
                         JSObject event = new JSObject();
                         event.put("level", level);
                         event.put("message", message);
                         if (getActivity() != null) {
                             getActivity()
                                 .runOnUiThread(
-                                    () -> notifyListeners("sessionDiagnostic", event));
+                                    () -> {
+                                        if (getBridge() != null) {
+                                            notifyListeners("sessionDiagnostic", event);
+                                        }
+                                    });
                         } else {
                             notifyListeners("sessionDiagnostic", event);
                         }
@@ -113,7 +123,31 @@ public class SeigetagNfcPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void prepareForNextTag(PluginCall call) {
+        controller.prepareForNextTag(call);
+    }
+
+    @PluginMethod
     public void writeNdef(PluginCall call) {
         controller.writeNdef(call);
+    }
+
+    /** Called from MainActivity when an NFC dispatch intent arrives. */
+    public boolean handleNfcIntent(android.content.Intent intent) {
+        return controller != null && controller.handleDispatchIntent(intent);
+    }
+
+    @Override
+    public void handleOnPause() {
+        if (controller != null) {
+            controller.onActivityPause();
+        }
+    }
+
+    @Override
+    public void handleOnResume() {
+        if (controller != null) {
+            controller.onActivityResume();
+        }
     }
 }

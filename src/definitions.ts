@@ -27,7 +27,8 @@ export interface SeigetagNfcPlugin {
   getStatus(): Promise<{ status: NfcAvailabilityStatus }>;
   showSettings(): Promise<void>;
   startSession(options?: { alertMessage?: string }): Promise<void>;
-  stopSession(): Promise<void>;
+  stopSession(options?: { waitForTagRemoval?: boolean }): Promise<void>;
+  prepareForNextTag(): Promise<void>;
   writeNdef(options: {
     records: NativeNdefRecord[];
     allowFormat?: boolean;
