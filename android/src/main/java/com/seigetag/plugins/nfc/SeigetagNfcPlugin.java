@@ -132,9 +132,12 @@ public class SeigetagNfcPlugin extends Plugin {
         controller.writeNdef(call);
     }
 
-    /** Called from MainActivity when an NFC dispatch intent arrives. */
+    /** Called from MainActivity when a foreground NFC dispatch intent arrives. */
     public boolean handleNfcIntent(android.content.Intent intent) {
-        return controller != null && controller.handleDispatchIntent(intent);
+        if (controller == null) {
+            return false;
+        }
+        return controller.handleDispatchIntent(intent);
     }
 
     @Override
