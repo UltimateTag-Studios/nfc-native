@@ -46,9 +46,11 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
     /**
      * Reader mode fires repeated presence callbacks while a tag stays in field
      * ({@link NfcAdapter#EXTRA_READER_PRESENCE_CHECK_DELAY}). There is no onTagRemoved API —
-     * release reader mode only after this long without a callback.
+     * release reader mode only after this long without a successful probe or callback.
      */
-    private static final int TAG_ABSENT_MS = 600;
+    private static final int TAG_ABSENT_MS = 2_500;
+
+    private static final int TAG_ABSENT_POLL_MS = 200;
 
     private static final int DRAIN_MAX_MS = 30_000;
 
@@ -58,7 +60,6 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         LISTENING,
         DISCOVERING,
         WRITING,
-        DRAINING,
         STOPPING
     }
 
@@ -82,9 +83,11 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
     private int sessionEpoch = 0;
     private boolean stopCleanupScheduled = false;
     private boolean restoreReaderModeOnResume = false;
+    private boolean awaitingTagRemoval = false;
     private Handler mainHandler;
     private Runnable tagAbsentRunnable;
     private Runnable drainTimeoutRunnable;
+    private long lastTagPresenceAtMs = 0;
     private PendingIntent foregroundDispatchPendingIntent;
     private IntentFilter[] foregroundDispatchFilters;
     private String[][] foregroundDispatchTechLists;
@@ -228,8 +231,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
             stopCleanupScheduled = true;
 
             if (waitForTagRemoval && sessionPhase != SessionPhase.IDLE) {
-                sessionPhase = SessionPhase.DRAINING;
-                closeConnectedTagInternal();
+                awaitingTagRemoval = true;
                 scheduleDrain = true;
             } else {
                 sessionPhase = SessionPhase.STOPPING;
@@ -252,7 +254,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
                 awaitDiscoveryIdle();
                 lock.lock();
                 try {
-                    if (sessionPhase != SessionPhase.LISTENING) {
+                    if (awaitingTagRemoval || sessionPhase != SessionPhase.LISTENING) {
                         call.reject("NFC session is not listening");
                         return;
                     }
@@ -278,16 +280,16 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
             return false;
         }
         lock.lock();
-        SessionPhase phase;
+        boolean draining;
         try {
-            phase = sessionPhase;
-            if (phase == SessionPhase.IDLE) {
+            draining = awaitingTagRemoval;
+            if (sessionPhase == SessionPhase.IDLE) {
                 return false;
             }
         } finally {
             lock.unlock();
         }
-        if (phase == SessionPhase.DRAINING) {
+        if (draining) {
             noteTagPresenceWhileDraining();
         }
         emitDiagnostic("info", "Consumed NFC dispatch intent");
@@ -346,11 +348,106 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         foregroundDispatchEnabled = false;
     }
 
-    /** Hold reader mode until Android stops delivering presence callbacks for the tag. */
+    /** Hold reader mode until the tag leaves the antenna (probe + reader callbacks). */
     private void beginDrainForTagRemoval() {
+        lastTagPresenceAtMs = System.currentTimeMillis();
         emitDiagnostic("info", "Waiting for tag to leave the reader");
-        scheduleTagAbsentCheck();
+        refreshReaderModeForDrain();
+        scheduleTagAbsentPoll();
         scheduleDrainTimeout();
+    }
+
+    /** Re-enable reader mode so presence checks restart after NDEF write / route handoff. */
+    private void refreshReaderModeForDrain() {
+        Activity activity = host.getActivity();
+        if (activity == null || nfcAdapter == null) {
+            return;
+        }
+
+        lock.lock();
+        try {
+            closeConnectedTagInternal();
+            lastNotifiedTagId = null;
+        } finally {
+            lock.unlock();
+        }
+
+        Bundle extras = new Bundle();
+        extras.putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250);
+
+        activity.runOnUiThread(
+            () -> {
+                try {
+                    try {
+                        nfcAdapter.disableForegroundDispatch(activity);
+                    } catch (Exception ignored) {
+                    }
+                    nfcAdapter.disableReaderMode(activity);
+                    nfcAdapter.enableReaderMode(activity, this, READER_FLAGS, extras);
+                    emitDiagnostic("info", "Reader mode refreshed while waiting for tag removal");
+                } catch (Exception ex) {
+                    emitDiagnostic(
+                        "error", "Failed to refresh reader mode: " + ex.getMessage());
+                }
+            });
+    }
+
+    private void probeTagPresenceWhileDraining() {
+        nfcExecutor.execute(
+            () -> {
+                lock.lock();
+                boolean draining = awaitingTagRemoval;
+                Tag rawTag = connectedRawTag;
+                Ndef ndef = connectedNdef;
+                lock.unlock();
+                if (!draining) {
+                    return;
+                }
+
+                if (rawTag == null && ndef == null) {
+                    return;
+                }
+
+                try {
+                    if (ndef != null) {
+                        if (!ndef.isConnected()) {
+                            ndef.connect();
+                        }
+                        noteTagPresenceWhileDraining();
+                        emitDiagnostic("info", "Tag still in field (ndef probe)");
+                        return;
+                    }
+
+                    if (rawTag != null) {
+                        Ndef freshNdef = Ndef.get(rawTag);
+                        if (freshNdef != null) {
+                            freshNdef.connect();
+                            lock.lock();
+                            try {
+                                connectedNdef = freshNdef;
+                                connectedRawTag = rawTag;
+                                connectedTagId =
+                                    rawTag.getId() != null ? rawTag.getId().clone() : null;
+                            } finally {
+                                lock.unlock();
+                            }
+                            noteTagPresenceWhileDraining();
+                            emitDiagnostic("info", "Tag still in field (ndef probe)");
+                            return;
+                        }
+
+                        NfcV nfcV = NfcV.get(rawTag);
+                        if (nfcV != null) {
+                            nfcV.connect();
+                            nfcV.close();
+                            noteTagPresenceWhileDraining();
+                            emitDiagnostic("info", "Tag still in field (nfc-v probe)");
+                        }
+                    }
+                } catch (Exception ex) {
+                    emitDiagnostic("info", "Tag not reachable: " + ex.getMessage());
+                }
+            });
     }
 
     private Handler mainHandler() {
@@ -362,22 +459,45 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         return mainHandler;
     }
 
-    private void scheduleTagAbsentCheck() {
+    private void noteTagPresenceWhileDraining() {
+        lastTagPresenceAtMs = System.currentTimeMillis();
+        Activity activity = host.getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(this::scheduleTagAbsentPoll);
+        } else {
+            scheduleTagAbsentPoll();
+        }
+    }
+
+    private void scheduleTagAbsentPoll() {
         if (tagAbsentRunnable != null) {
             mainHandler().removeCallbacks(tagAbsentRunnable);
         }
         tagAbsentRunnable =
             () -> {
                 lock.lock();
-                boolean stillDraining = sessionPhase == SessionPhase.DRAINING;
+                boolean stillDraining = awaitingTagRemoval;
                 lock.unlock();
                 if (!stillDraining) {
                     return;
                 }
-                cancelDrainSchedules();
-                nfcExecutor.execute(this::finishDrainAndStop);
+                probeTagPresenceWhileDraining();
+                lock.lock();
+                stillDraining = awaitingTagRemoval;
+                lock.unlock();
+                if (!stillDraining) {
+                    return;
+                }
+                long elapsed = System.currentTimeMillis() - lastTagPresenceAtMs;
+                if (elapsed >= TAG_ABSENT_MS) {
+                    cancelDrainSchedules();
+                    nfcExecutor.execute(this::finishDrainAndStop);
+                    return;
+                }
+                long delay = Math.min(TAG_ABSENT_POLL_MS, TAG_ABSENT_MS - elapsed);
+                mainHandler().postDelayed(tagAbsentRunnable, delay);
             };
-        mainHandler().postDelayed(tagAbsentRunnable, TAG_ABSENT_MS);
+        mainHandler().postDelayed(tagAbsentRunnable, TAG_ABSENT_POLL_MS);
     }
 
     private void scheduleDrainTimeout() {
@@ -387,7 +507,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         drainTimeoutRunnable =
             () -> {
                 lock.lock();
-                boolean stillDraining = sessionPhase == SessionPhase.DRAINING;
+                boolean stillDraining = awaitingTagRemoval;
                 lock.unlock();
                 if (!stillDraining) {
                     return;
@@ -413,21 +533,13 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         }
     }
 
-    private void noteTagPresenceWhileDraining() {
-        Activity activity = host.getActivity();
-        if (activity != null) {
-            activity.runOnUiThread(this::scheduleTagAbsentCheck);
-        } else {
-            scheduleTagAbsentCheck();
-        }
-    }
-
     private void finishDrainAndStop() {
         lock.lock();
         try {
-            if (sessionPhase != SessionPhase.DRAINING) {
+            if (!awaitingTagRemoval) {
                 return;
             }
+            awaitingTagRemoval = false;
             sessionPhase = SessionPhase.STOPPING;
         } finally {
             lock.unlock();
@@ -439,10 +551,10 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         lock.lock();
         try {
             restoreReaderModeOnResume =
-                sessionPhase == SessionPhase.LISTENING
+                awaitingTagRemoval
+                    || sessionPhase == SessionPhase.LISTENING
                     || sessionPhase == SessionPhase.DISCOVERING
-                    || sessionPhase == SessionPhase.WRITING
-                    || sessionPhase == SessionPhase.DRAINING;
+                    || sessionPhase == SessionPhase.WRITING;
         } finally {
             lock.unlock();
         }
@@ -482,7 +594,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
                             || sessionPhase == SessionPhase.IDLE) {
                             return;
                         }
-                        if (sessionPhase != SessionPhase.DRAINING) {
+                        if (!awaitingTagRemoval && sessionPhase != SessionPhase.LISTENING) {
                             sessionPhase = SessionPhase.LISTENING;
                         }
                         restoreReaderModeOnResume = false;
@@ -509,7 +621,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         nfcExecutor.execute(
             () -> {
                 lock.lock();
-                if (sessionPhase != SessionPhase.LISTENING) {
+                if (awaitingTagRemoval || sessionPhase != SessionPhase.LISTENING) {
                     lock.unlock();
                     finishWriteCall(call, false);
                     host.rejectOnUiThread(call, "NFC session is not active", null);
@@ -600,9 +712,16 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
     }
 
     private void handleTagDiscovered(Tag tag) {
+        byte[] tagId = tag.getId();
+
         lock.lock();
         try {
-            if (sessionPhase == SessionPhase.DRAINING) {
+            if (awaitingTagRemoval) {
+                if (tagId != null && tagId.length > 0) {
+                    connectedRawTag = tag;
+                    connectedTagId = tagId.clone();
+                    connectedNdef = Ndef.get(tag);
+                }
                 noteTagPresenceWhileDraining();
                 return;
             }
@@ -613,7 +732,6 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
             lock.unlock();
         }
 
-        byte[] tagId = tag.getId();
         if (tagId == null || tagId.length == 0) {
             return;
         }
@@ -630,6 +748,9 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
             if (connectedTagId != null && Arrays.equals(connectedTagId, tagId)) {
                 connectedRawTag = tag;
                 emitDiagnostic("info", "Tag still in field");
+                if (awaitingTagRemoval) {
+                    noteTagPresenceWhileDraining();
+                }
                 return;
             }
             closeConnectedTagInternal();
@@ -792,6 +913,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         lock.lock();
         try {
             sessionPhase = SessionPhase.IDLE;
+            awaitingTagRemoval = false;
             stopCleanupScheduled = false;
             resolvePendingStopCalls();
         } finally {
