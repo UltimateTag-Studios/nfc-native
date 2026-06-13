@@ -166,7 +166,7 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
         let ndefTag = connectedNdefTag
         lock.unlock()
 
-        guard let records = call.getArray("records") as? [[String: Any]], !records.isEmpty else {
+        guard let records = call.getArray("records") as? [[String: Any]] else {
             call.reject("records is required")
             return
         }

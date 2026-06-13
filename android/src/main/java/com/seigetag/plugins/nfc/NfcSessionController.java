@@ -500,7 +500,7 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
         call.setKeepAlive(true);
         JSArray records = call.getArray("records");
         boolean allowFormat = call.getBoolean("allowFormat", true);
-        if (records == null || records.length() == 0) {
+        if (records == null) {
             finishWriteCall(call, false);
             host.rejectOnUiThread(call, "records is required", null);
             return;
