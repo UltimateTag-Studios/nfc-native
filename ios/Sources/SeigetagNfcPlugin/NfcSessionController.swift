@@ -173,6 +173,10 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
 
         do {
             let message = try NdefJsonBridge.messageFromJson(records)
+            host?.notifyDiagnostic(
+                level: "info",
+                message: "Writing NDEF (\(message.records.count) record\(message.records.count == 1 ? "" : "s"))…"
+            )
             ndefTag?.writeNDEF(message) { error in
                 if let error {
                     call.reject("NDEF write failed", nil, error)

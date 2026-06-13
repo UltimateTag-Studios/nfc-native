@@ -12,8 +12,24 @@ enum NdefJsonBridge {
     }
 
     static func messageFromJson(_ records: [[String: Any]]) throws -> NFCNDEFMessage {
+        if records.isEmpty {
+            return clearedNdefMessage()
+        }
         let ndefRecords = try records.map { try recordFromJson($0) }
         return NFCNDEFMessage(records: ndefRecords)
+    }
+
+    private static func clearedNdefMessage() -> NFCNDEFMessage {
+        NFCNDEFMessage(
+            records: [
+                NFCNDEFPayload(
+                    format: .empty,
+                    type: Data(),
+                    identifier: Data(),
+                    payload: Data()
+                ),
+            ]
+        )
     }
 
     private static func recordToJson(_ record: NFCNDEFPayload) -> [String: Any] {

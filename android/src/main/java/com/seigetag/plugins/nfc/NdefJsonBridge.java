@@ -27,12 +27,22 @@ final class NdefJsonBridge {
     }
 
     static NdefMessage messageFromJson(JSArray recordsArray) throws Exception {
+        if (recordsArray.length() == 0) {
+            return clearedNdefMessage();
+        }
         List<NdefRecord> records = new ArrayList<>();
         for (int i = 0; i < recordsArray.length(); i++) {
             JSONObject recordObject = recordsArray.getJSONObject(i);
             records.add(recordFromJson(recordObject));
         }
         return new NdefMessage(records.toArray(new NdefRecord[0]));
+    }
+
+    private static NdefMessage clearedNdefMessage() {
+        return new NdefMessage(
+            new NdefRecord[] {
+                new NdefRecord(NdefRecord.TNF_EMPTY, new byte[0], new byte[0], new byte[0])
+            });
     }
 
     private static JSObject recordToJson(NdefRecord record) {

@@ -528,6 +528,12 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
 
                 try {
                     NdefMessage message = NdefJsonBridge.messageFromJson(records);
+                    emitDiagnostic(
+                        "info",
+                        String.format(
+                            "Writing NDEF (%d record%s)…",
+                            message.getRecords().length,
+                            message.getRecords().length == 1 ? "" : "s"));
                     if (ndef != null) {
                         if (!ndef.isConnected()) {
                             ndef.connect();
