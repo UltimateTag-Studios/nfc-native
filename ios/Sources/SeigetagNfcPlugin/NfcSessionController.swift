@@ -103,7 +103,7 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
         pendingStopCalls.append(call)
         if sessionPhase == .idle {
             lock.unlock()
-            resolvePendingStopCalls()
+            resolvePendingStopCalls(cancelled: false)
             return
         }
         sessionPhase = .stopping
@@ -129,7 +129,7 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
                     self.stopCleanupScheduled = false
                     self.host?.notifyDiagnostic(level: "info", message: "Link closed")
                     self.lock.unlock()
-                    self.resolvePendingStopCalls()
+                    self.resolvePendingStopCalls(cancelled: false)
                 }
             }
         }
@@ -209,7 +209,11 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
             call.reject("NFC session failed", nil, error)
             pendingStartCall = nil
         }
-        resolvePendingStopCalls()
+        resolvePendingStopCalls(cancelled: false)
+    }
+
+    func cancelStopSession(_ call: CAPPluginCall) {
+        call.resolve(["cancelled": false])
     }
 
     func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
@@ -392,11 +396,11 @@ final class NfcSessionController: NSObject, NFCTagReaderSessionDelegate {
         }
     }
 
-    private func resolvePendingStopCalls() {
+    private func resolvePendingStopCalls(cancelled: Bool) {
         let calls = pendingStopCalls
         pendingStopCalls = []
         for call in calls {
-            call.resolve()
+            call.resolve(["cancelled": cancelled])
         }
     }
 

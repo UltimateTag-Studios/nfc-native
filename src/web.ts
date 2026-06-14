@@ -19,7 +19,11 @@ export class SeigetagNfcWeb extends WebPlugin {
     throw this.unavailable("NFC is not available on web");
   }
 
-  async stopSession(): Promise<void> {
+  async stopSession(): Promise<{ cancelled?: boolean }> {
+    throw this.unavailable("NFC is not available on web");
+  }
+
+  async cancelStopSession(): Promise<{ cancelled: boolean }> {
     throw this.unavailable("NFC is not available on web");
   }
 

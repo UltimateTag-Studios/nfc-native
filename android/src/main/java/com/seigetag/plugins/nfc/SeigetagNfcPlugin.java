@@ -29,11 +29,11 @@ public class SeigetagNfcPlugin extends Plugin {
                     }
 
                     @Override
-                    public void resolveOnUiThread(PluginCall call) {
+                    public void resolveOnUiThread(PluginCall call, JSObject result) {
                         if (getActivity() != null) {
-                            getActivity().runOnUiThread(call::resolve);
+                            getActivity().runOnUiThread(() -> call.resolve(result));
                         } else {
-                            call.resolve();
+                            call.resolve(result);
                         }
                     }
 
@@ -120,6 +120,11 @@ public class SeigetagNfcPlugin extends Plugin {
     @PluginMethod
     public void stopSession(PluginCall call) {
         controller.stopSession(call);
+    }
+
+    @PluginMethod
+    public void cancelStopSession(PluginCall call) {
+        controller.cancelStopSession(call);
     }
 
     @PluginMethod

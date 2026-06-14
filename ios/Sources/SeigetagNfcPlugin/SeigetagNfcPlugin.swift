@@ -12,6 +12,7 @@ public class SeigetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "showSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelStopSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prepareForNextTag", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "writeNdef", returnType: CAPPluginReturnPromise),
     ]
@@ -45,6 +46,10 @@ public class SeigetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc public func stopSession(_ call: CAPPluginCall) {
         controller?.stopSession(call)
+    }
+
+    @objc public func cancelStopSession(_ call: CAPPluginCall) {
+        controller?.cancelStopSession(call)
     }
 
     @objc public func prepareForNextTag(_ call: CAPPluginCall) {
