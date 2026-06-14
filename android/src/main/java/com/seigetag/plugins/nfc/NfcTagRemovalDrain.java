@@ -7,7 +7,6 @@ import android.nfc.tech.NfcV;
 import android.nfc.tech.TagTechnology;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -17,8 +16,8 @@ import java.util.concurrent.ExecutorService;
 final class NfcTagRemovalDrain {
 
     private static final int DRAIN_POLL_MS = 1_000;
-    /** Continuous absence before declaring tag left (matches prior 3×1s poll debounce). */
-    private static final int DRAIN_ABSENT_CONFIRM_MS = 2_000;
+    /** Consecutive absent polls before tag left (~2s at 1s cadence). */
+    private static final int DRAIN_ABSENT_POLLS_REQUIRED = 3;
     private static final int DRAIN_MAX_MS = 30_000;
     /** Match NFC-V platform ISO15693 timeout (~100ms) so absent probes fail at similar speed. */
     private static final int DRAIN_PROBE_TIMEOUT_MS = 100;
@@ -52,7 +51,7 @@ final class NfcTagRemovalDrain {
     void beginDrain() {
         state.lock.lock();
         try {
-            state.tagAbsentSinceElapsedMs = 0;
+            state.absentPollCount = 0;
             state.closeOpenTagConnectionsLocked();
         } finally {
             state.lock.unlock();
@@ -86,7 +85,7 @@ final class NfcTagRemovalDrain {
     void resetTagAbsentTracking() {
         state.lock.lock();
         try {
-            state.tagAbsentSinceElapsedMs = 0;
+            state.absentPollCount = 0;
         } finally {
             state.lock.unlock();
         }
@@ -105,7 +104,7 @@ final class NfcTagRemovalDrain {
         if (isTagPresent()) {
             state.lock.lock();
             try {
-                state.tagAbsentSinceElapsedMs = 0;
+                state.absentPollCount = 0;
             } finally {
                 state.lock.unlock();
             }
@@ -113,25 +112,21 @@ final class NfcTagRemovalDrain {
             return;
         }
 
-        long absentMs;
-        int absentSeconds;
+        int absentPollCount;
         state.lock.lock();
         try {
-            long now = SystemClock.elapsedRealtime();
-            if (state.tagAbsentSinceElapsedMs == 0) {
-                state.tagAbsentSinceElapsedMs = now;
-            }
-            absentMs = now - state.tagAbsentSinceElapsedMs;
-            // First absent tick has absentMs=0; +1 yields 1s, 2s, 3s on ~1s poll cadence.
-            absentSeconds = (int) (absentMs / DRAIN_POLL_MS) + 1;
+            state.absentPollCount++;
+            absentPollCount = state.absentPollCount;
         } finally {
             state.lock.unlock();
         }
 
         emitDiagnostic(
-            "info", NfcDiagnosticMessages.tagAbsentSeconds(absentSeconds), "drain");
+            "info",
+            NfcDiagnosticMessages.tagAbsentPoll(absentPollCount, DRAIN_ABSENT_POLLS_REQUIRED),
+            "drain");
 
-        if (absentMs >= DRAIN_ABSENT_CONFIRM_MS) {
+        if (absentPollCount >= DRAIN_ABSENT_POLLS_REQUIRED) {
             state.lock.lock();
             try {
                 state.closeConnectedTag();

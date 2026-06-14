@@ -13,8 +13,8 @@ final class NfcDiagnosticMessages {
 
     private NfcDiagnosticMessages() {}
 
-    static String tagAbsentSeconds(int seconds) {
-        return "Tag absent · " + seconds + "s";
+    static String tagAbsentPoll(int count, int required) {
+        return "Tag absent · " + count + "/" + required;
     }
 
     static String ndefReadElapsed(long elapsedMs) {

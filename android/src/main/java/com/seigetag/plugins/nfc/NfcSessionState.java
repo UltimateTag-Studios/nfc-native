@@ -37,8 +37,8 @@ final class NfcSessionState {
     boolean stopCleanupScheduled = false;
     boolean restoreReaderModeOnResume = false;
     boolean draining = false;
-    /** {@link android.os.SystemClock#elapsedRealtime()} when absence streak started; 0 = present. */
-    long tagAbsentSinceElapsedMs = 0;
+    /** Consecutive absent drain polls; reset when tag reads present again. */
+    int absentPollCount = 0;
     final List<PluginCall> pendingStopCalls = new ArrayList<>();
 
     void closeConnectedTag() {
