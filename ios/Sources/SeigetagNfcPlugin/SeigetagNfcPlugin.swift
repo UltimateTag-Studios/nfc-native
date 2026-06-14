@@ -61,12 +61,12 @@ public class SeigetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-extension SeigetagNfcPlugin: NfcSessionController.Host {
+extension SeigetagNfcPlugin: NfcSessionHost {
     func notifyTagDiscovered(_ event: [String: Any]) {
         notifyListeners("tagDiscovered", data: event)
     }
 
-    func notifyDiagnostic(level: String, message: String) {
-        notifyListeners("sessionDiagnostic", data: ["level": level, "message": message])
+    func notifyDiagnostic(level: String, message: String, kind: String) {
+        notifyListeners("sessionDiagnostic", data: ["level": level, "message": message, "kind": kind])
     }
 }

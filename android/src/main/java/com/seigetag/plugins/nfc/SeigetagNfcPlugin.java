@@ -22,7 +22,7 @@ public class SeigetagNfcPlugin extends Plugin {
         nfcAdapter = NfcAdapter.getDefaultAdapter(getContext());
         controller =
             new NfcSessionController(
-                new NfcSessionController.Host() {
+                new NfcSessionHost() {
                     @Override
                     public android.app.Activity getActivity() {
                         return SeigetagNfcPlugin.this.getActivity();
@@ -62,13 +62,14 @@ public class SeigetagNfcPlugin extends Plugin {
                     }
 
                     @Override
-                    public void notifyDiagnostic(String level, String message) {
+                    public void notifyDiagnostic(String level, String message, String kind) {
                         if (getBridge() == null) {
                             return;
                         }
                         JSObject event = new JSObject();
                         event.put("level", level);
                         event.put("message", message);
+                        event.put("kind", kind);
                         if (getActivity() != null) {
                             getActivity()
                                 .runOnUiThread(

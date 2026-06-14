@@ -20,6 +20,7 @@ export type SeigetagNfcTagDiscoveredEvent = {
 export type SeigetagNfcSessionDiagnosticEvent = {
   level: "info" | "error";
   message: string;
+  kind?: "session" | "tag" | "io" | "drain";
 };
 
 export interface SeigetagNfcPlugin {
