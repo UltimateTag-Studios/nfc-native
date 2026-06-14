@@ -30,7 +30,7 @@ final class NfcTagDiscovery {
         state.lock.lock();
         try {
             if (state.draining) {
-                tagRemovalDrain.resetConsecutiveAbsentPolls();
+                tagRemovalDrain.resetTagAbsentTracking();
                 if (tagId != null && tagId.length > 0) {
                     state.connectedRawTag = tag;
                     state.connectedTagId = tagId.clone();

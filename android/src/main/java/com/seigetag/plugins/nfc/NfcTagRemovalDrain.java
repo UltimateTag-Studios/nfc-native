@@ -7,6 +7,7 @@ import android.nfc.tech.NfcV;
 import android.nfc.tech.TagTechnology;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -16,8 +17,11 @@ import java.util.concurrent.ExecutorService;
 final class NfcTagRemovalDrain {
 
     private static final int DRAIN_POLL_MS = 1_000;
-    private static final int DRAIN_ABSENT_POLLS_REQUIRED = 3;
+    /** Continuous absence before declaring tag left (matches prior 3×1s poll debounce). */
+    private static final int DRAIN_ABSENT_CONFIRM_MS = 2_000;
     private static final int DRAIN_MAX_MS = 30_000;
+    /** Match NFC-V platform ISO15693 timeout (~100ms) so absent probes fail at similar speed. */
+    private static final int DRAIN_PROBE_TIMEOUT_MS = 100;
     /** ISO15693 inventory (flags + one slot). */
     private static final byte[] NFC_V_INVENTORY_PROBE = {0x26, 0x01, 0x00};
     /** NFC Forum Type 2 READ page 0. */
@@ -48,7 +52,7 @@ final class NfcTagRemovalDrain {
     void beginDrain() {
         state.lock.lock();
         try {
-            state.consecutiveAbsentPolls = 0;
+            state.tagAbsentSinceElapsedMs = 0;
             state.closeOpenTagConnectionsLocked();
         } finally {
             state.lock.unlock();
@@ -79,8 +83,13 @@ final class NfcTagRemovalDrain {
         }
     }
 
-    void resetConsecutiveAbsentPolls() {
-        state.consecutiveAbsentPolls = 0;
+    void resetTagAbsentTracking() {
+        state.lock.lock();
+        try {
+            state.tagAbsentSinceElapsedMs = 0;
+        } finally {
+            state.lock.unlock();
+        }
     }
 
     private void runTagAbsentPollTick() {
@@ -91,38 +100,47 @@ final class NfcTagRemovalDrain {
             return;
         }
 
-        if (isTagPresent()) {
-            state.consecutiveAbsentPolls = 0;
-            emitDiagnostic("info", NfcDiagnosticMessages.TAG_STILL_IN_FIELD, "drain");
-        } else {
-            state.consecutiveAbsentPolls++;
-            emitDiagnostic(
-                "info",
-                NfcDiagnosticMessages.tagAbsentPoll(
-                    state.consecutiveAbsentPolls, DRAIN_ABSENT_POLLS_REQUIRED),
-                "drain");
-            if (state.consecutiveAbsentPolls >= DRAIN_ABSENT_POLLS_REQUIRED) {
-                state.lock.lock();
-                try {
-                    state.closeConnectedTag();
-                } finally {
-                    state.lock.unlock();
-                }
-                emitDiagnostic("info", NfcDiagnosticMessages.TAG_LEFT_FIELD, "drain");
-                cancelSchedules();
-                finishDrainAndStop();
-                return;
-            }
-        }
+        scheduleNextPoll();
 
-        state.lock.lock();
-        stillDraining = state.draining;
-        state.lock.unlock();
-        if (!stillDraining) {
+        if (isTagPresent()) {
+            state.lock.lock();
+            try {
+                state.tagAbsentSinceElapsedMs = 0;
+            } finally {
+                state.lock.unlock();
+            }
+            emitDiagnostic("info", NfcDiagnosticMessages.TAG_STILL_IN_FIELD, "drain");
             return;
         }
 
-        mainHandler().postDelayed(tagAbsentRunnable, DRAIN_POLL_MS);
+        long absentMs;
+        int absentSeconds;
+        state.lock.lock();
+        try {
+            long now = SystemClock.elapsedRealtime();
+            if (state.tagAbsentSinceElapsedMs == 0) {
+                state.tagAbsentSinceElapsedMs = now;
+            }
+            absentMs = now - state.tagAbsentSinceElapsedMs;
+            // First absent tick has absentMs=0; +1 yields 1s, 2s, 3s on ~1s poll cadence.
+            absentSeconds = (int) (absentMs / DRAIN_POLL_MS) + 1;
+        } finally {
+            state.lock.unlock();
+        }
+
+        emitDiagnostic(
+            "info", NfcDiagnosticMessages.tagAbsentSeconds(absentSeconds), "drain");
+
+        if (absentMs >= DRAIN_ABSENT_CONFIRM_MS) {
+            state.lock.lock();
+            try {
+                state.closeConnectedTag();
+            } finally {
+                state.lock.unlock();
+            }
+            emitDiagnostic("info", NfcDiagnosticMessages.TAG_LEFT_FIELD, "drain");
+            finishDrainIfStillActive();
+        }
     }
 
     /** Runs on {@link #nfcExecutor}. Short RF transceive only — no NDEF connect/read. */
@@ -163,6 +181,7 @@ final class NfcTagRemovalDrain {
             return false;
         }
         try {
+            // NfcV has no setTimeout(); platform ISO15693 timeout is fixed (~100ms).
             nfcV.connect();
             nfcV.transceive(NFC_V_INVENTORY_PROBE);
             return true;
@@ -179,6 +198,7 @@ final class NfcTagRemovalDrain {
             return false;
         }
         try {
+            nfcA.setTimeout(DRAIN_PROBE_TIMEOUT_MS);
             nfcA.connect();
             try {
                 nfcA.transceive(NFC_A_TYPE2_READ_PROBE);
@@ -203,7 +223,8 @@ final class NfcTagRemovalDrain {
         }
     }
 
-    private void finishDrainAndStop() {
+    private void finishDrainIfStillActive() {
+        cancelSchedules();
         state.lock.lock();
         try {
             if (!state.draining) {
@@ -224,6 +245,13 @@ final class NfcTagRemovalDrain {
             mainHandler = new Handler(looper);
         }
         return mainHandler;
+    }
+
+    private void scheduleNextPoll() {
+        if (tagAbsentRunnable == null) {
+            tagAbsentRunnable = () -> nfcExecutor.execute(this::runTagAbsentPollTick);
+        }
+        mainHandler().postDelayed(tagAbsentRunnable, DRAIN_POLL_MS);
     }
 
     private void scheduleTagAbsentPoll() {
@@ -247,8 +275,7 @@ final class NfcTagRemovalDrain {
                     return;
                 }
                 emitDiagnostic("info", NfcDiagnosticMessages.DRAIN_TIMED_OUT, "drain");
-                cancelSchedules();
-                nfcExecutor.execute(this::finishDrainAndStop);
+                finishDrainIfStillActive();
             };
         mainHandler().postDelayed(drainTimeoutRunnable, DRAIN_MAX_MS);
     }
