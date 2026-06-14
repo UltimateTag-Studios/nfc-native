@@ -53,8 +53,12 @@ final class NfcSessionStop {
             state.stopCleanupScheduled = true;
 
             if (waitForTagRemoval && state.sessionPhase != NfcSessionState.SessionPhase.IDLE) {
-                state.draining = true;
-                shouldScheduleDrain = true;
+                if (state.connectedRawTag != null) {
+                    state.draining = true;
+                    shouldScheduleDrain = true;
+                } else {
+                    state.sessionPhase = NfcSessionState.SessionPhase.STOPPING;
+                }
             } else {
                 state.sessionPhase = NfcSessionState.SessionPhase.STOPPING;
             }
