@@ -2,8 +2,9 @@ package com.seigetag.plugins.nfc;
 
 import android.app.Activity;
 import android.nfc.Tag;
-import android.nfc.tech.Ndef;
+import android.nfc.tech.NfcA;
 import android.nfc.tech.NfcV;
+import android.nfc.tech.TagTechnology;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.concurrent.ExecutorService;
@@ -17,6 +18,12 @@ final class NfcTagRemovalDrain {
     private static final int DRAIN_POLL_MS = 1_000;
     private static final int DRAIN_ABSENT_POLLS_REQUIRED = 3;
     private static final int DRAIN_MAX_MS = 30_000;
+    /** ISO15693 inventory (flags + one slot). */
+    private static final byte[] NFC_V_INVENTORY_PROBE = {0x26, 0x01, 0x00};
+    /** NFC Forum Type 2 READ page 0. */
+    private static final byte[] NFC_A_TYPE2_READ_PROBE = {(byte) 0x30, (byte) 0x00};
+    /** ISO14443-4 RATS — Type 4 tags that reject Type 2 READ. */
+    private static final byte[] NFC_A_RATS_PROBE = {(byte) 0xE0, (byte) 0x00};
 
     private final NfcSessionState state;
     private final NfcSessionHost host;
@@ -39,7 +46,13 @@ final class NfcTagRemovalDrain {
     }
 
     void beginDrain() {
-        state.consecutiveAbsentPolls = 0;
+        state.lock.lock();
+        try {
+            state.consecutiveAbsentPolls = 0;
+            state.closeOpenTagConnectionsLocked();
+        } finally {
+            state.lock.unlock();
+        }
         emitDiagnostic("info", NfcDiagnosticMessages.WAITING_FOR_TAG_TO_LEAVE, "drain");
         scheduleTagAbsentPoll();
         scheduleDrainTimeout();
@@ -83,13 +96,12 @@ final class NfcTagRemovalDrain {
             emitDiagnostic("info", NfcDiagnosticMessages.TAG_STILL_IN_FIELD, "drain");
         } else {
             state.consecutiveAbsentPolls++;
-            if (state.consecutiveAbsentPolls < DRAIN_ABSENT_POLLS_REQUIRED) {
-                emitDiagnostic(
-                    "info",
-                    NfcDiagnosticMessages.tagAbsentPoll(
-                        state.consecutiveAbsentPolls, DRAIN_ABSENT_POLLS_REQUIRED),
-                    "drain");
-            } else {
+            emitDiagnostic(
+                "info",
+                NfcDiagnosticMessages.tagAbsentPoll(
+                    state.consecutiveAbsentPolls, DRAIN_ABSENT_POLLS_REQUIRED),
+                "drain");
+            if (state.consecutiveAbsentPolls >= DRAIN_ABSENT_POLLS_REQUIRED) {
                 state.lock.lock();
                 try {
                     state.closeConnectedTag();
@@ -113,74 +125,82 @@ final class NfcTagRemovalDrain {
         mainHandler().postDelayed(tagAbsentRunnable, DRAIN_POLL_MS);
     }
 
-    /** Runs on {@link #nfcExecutor}. Read-only RF probe — does not mutate session tag refs. */
+    /** Runs on {@link #nfcExecutor}. Short RF transceive only — no NDEF connect/read. */
     private boolean isTagPresent() {
+        Tag rawTag;
+        NfcSessionState.ConnectedFamily family;
         state.lock.lock();
-        boolean draining = state.draining;
-        Tag rawTag = state.connectedRawTag;
-        Ndef existingNdef = state.connectedNdef;
-        state.lock.unlock();
-        if (!draining || rawTag == null) {
+        try {
+            if (!state.draining || state.connectedRawTag == null) {
+                return false;
+            }
+            state.closeOpenTagConnectionsLocked();
+            rawTag = state.connectedRawTag;
+            family = state.connectedFamily;
+        } finally {
+            state.lock.unlock();
+        }
+
+        if (rawTag == null) {
             return false;
         }
 
-        if (existingNdef != null) {
-            try {
-                if (!existingNdef.isConnected()) {
-                    existingNdef.connect();
-                }
-                existingNdef.getNdefMessage();
-                return true;
-            } catch (Exception ignored) {
-                try {
-                    existingNdef.close();
-                } catch (Exception ignoredClose) {
-                }
-                state.lock.lock();
-                try {
-                    if (state.connectedNdef == existingNdef) {
-                        state.connectedNdef = null;
-                    }
-                } finally {
-                    state.lock.unlock();
-                }
-            }
+        if (family == NfcSessionState.ConnectedFamily.NFC_V) {
+            return probeNfcVPresence(rawTag);
         }
+        if (family == NfcSessionState.ConnectedFamily.NFC_A) {
+            return probeNfcAPresence(rawTag);
+        }
+        if (NfcV.get(rawTag) != null) {
+            return probeNfcVPresence(rawTag);
+        }
+        return probeNfcAPresence(rawTag);
+    }
 
-        Ndef probeNdef = null;
-        NfcV probeNfcV = null;
+    private static boolean probeNfcVPresence(Tag rawTag) {
+        NfcV nfcV = NfcV.get(rawTag);
+        if (nfcV == null) {
+            return false;
+        }
         try {
-            probeNdef = Ndef.get(rawTag);
-            if (probeNdef != null) {
-                probeNdef.connect();
-                probeNdef.getNdefMessage();
-                return true;
-            }
-
-            probeNfcV = NfcV.get(rawTag);
-            if (probeNfcV != null) {
-                probeNfcV.connect();
-                probeNfcV.transceive(new byte[] {0x26, 0x01, 0x00});
-                return true;
-            }
+            nfcV.connect();
+            nfcV.transceive(NFC_V_INVENTORY_PROBE);
+            return true;
         } catch (Exception ignored) {
-            // Absence is counted by {@link #runTagAbsentPollTick}.
+            return false;
         } finally {
-            if (probeNdef != null) {
-                try {
-                    probeNdef.close();
-                } catch (Exception ignored) {
-                }
-            }
-            if (probeNfcV != null) {
-                try {
-                    probeNfcV.close();
-                } catch (Exception ignored) {
-                }
-            }
+            closeQuietly(nfcV);
         }
+    }
 
-        return false;
+    private static boolean probeNfcAPresence(Tag rawTag) {
+        NfcA nfcA = NfcA.get(rawTag);
+        if (nfcA == null) {
+            return false;
+        }
+        try {
+            nfcA.connect();
+            try {
+                nfcA.transceive(NFC_A_TYPE2_READ_PROBE);
+            } catch (Exception ignored) {
+                nfcA.transceive(NFC_A_RATS_PROBE);
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            closeQuietly(nfcA);
+        }
+    }
+
+    private static void closeQuietly(TagTechnology tech) {
+        if (tech == null) {
+            return;
+        }
+        try {
+            tech.close();
+        } catch (Exception ignored) {
+        }
     }
 
     private void finishDrainAndStop() {

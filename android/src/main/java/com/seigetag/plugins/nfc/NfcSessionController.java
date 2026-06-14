@@ -69,7 +69,12 @@ final class NfcSessionController implements NfcAdapter.ReaderCallback {
     }
 
     void stopSession(PluginCall call) {
-        sessionStop.stopSession(call, tagRemovalDrain::beginDrain);
+        sessionStop.stopSession(call, this::beginTagRemovalDrain);
+    }
+
+    private void beginTagRemovalDrain() {
+        sessionStop.awaitDiscoveryIdle();
+        tagRemovalDrain.beginDrain();
     }
 
     void cancelStopSession(PluginCall call) {

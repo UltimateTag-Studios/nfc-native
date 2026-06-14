@@ -34,7 +34,6 @@ final class NfcTagDiscovery {
                 if (tagId != null && tagId.length > 0) {
                     state.connectedRawTag = tag;
                     state.connectedTagId = tagId.clone();
-                    state.connectedNdef = Ndef.get(tag);
                 }
                 return;
             }
@@ -100,6 +99,14 @@ final class NfcTagDiscovery {
 
             state.lock.lock();
             try {
+                if (state.draining) {
+                    try {
+                        ndef.close();
+                    } catch (Exception ignored) {
+                    }
+                    state.endDiscoveringLocked();
+                    return;
+                }
                 state.connectedNdef = ndef;
                 state.connectedRawTag = tag;
                 state.connectedFamily =

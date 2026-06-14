@@ -41,6 +41,14 @@ final class NfcSessionState {
     final List<PluginCall> pendingStopCalls = new ArrayList<>();
 
     void closeConnectedTag() {
+        closeOpenTagConnectionsLocked();
+        connectedRawTag = null;
+        connectedFamily = ConnectedFamily.NONE;
+        connectedTagId = null;
+    }
+
+    /** Close connected tech handles; keep {@link #connectedRawTag} for drain RF probes. */
+    void closeOpenTagConnectionsLocked() {
         if (connectedNdef != null) {
             try {
                 connectedNdef.close();
@@ -48,11 +56,8 @@ final class NfcSessionState {
                 // Stale Tag handles throw SecurityException ("out of date") after
                 // reader-mode presence cycles; clearing references is enough.
             }
+            connectedNdef = null;
         }
-        connectedNdef = null;
-        connectedRawTag = null;
-        connectedFamily = ConnectedFamily.NONE;
-        connectedTagId = null;
     }
 
     boolean isSessionLiveLocked() {
