@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfc;
+package com.siegetag.plugins.nfc;
 
 /** User-facing NFC session diagnostics (dev log). */
 final class NfcDiagnosticMessages {

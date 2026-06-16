@@ -1,6 +1,6 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 
-export type SeigetagNfcTagFamily = "nfc-a" | "nfc-v";
+export type SiegetagNfcTagFamily = "nfc-a" | "nfc-v";
 
 export type NfcAvailabilityStatus = "NFC_OK" | "NFC_DISABLED" | "NO_NFC";
 
@@ -11,19 +11,19 @@ export type NativeNdefRecord = {
   payload: number[];
 };
 
-export type SeigetagNfcTagDiscoveredEvent = {
+export type SiegetagNfcTagDiscoveredEvent = {
   id: number[];
-  family: SeigetagNfcTagFamily;
+  family: SiegetagNfcTagFamily;
   ndefMessage?: NativeNdefRecord[];
 };
 
-export type SeigetagNfcSessionDiagnosticEvent = {
+export type SiegetagNfcSessionDiagnosticEvent = {
   level: "info" | "error";
   message: string;
   kind?: "session" | "tag" | "io" | "drain";
 };
 
-export interface SeigetagNfcPlugin {
+export interface SiegetagNfcPlugin {
   isSupported(): Promise<{ supported: boolean; enabled?: boolean }>;
   getStatus(): Promise<{ status: NfcAvailabilityStatus }>;
   showSettings(): Promise<void>;
@@ -39,10 +39,10 @@ export interface SeigetagNfcPlugin {
   }): Promise<void>;
   addListener(
     eventName: "tagDiscovered",
-    listenerFunc: (event: SeigetagNfcTagDiscoveredEvent) => void,
+    listenerFunc: (event: SiegetagNfcTagDiscoveredEvent) => void,
   ): Promise<PluginListenerHandle>;
   addListener(
     eventName: "sessionDiagnostic",
-    listenerFunc: (event: SeigetagNfcSessionDiagnosticEvent) => void,
+    listenerFunc: (event: SiegetagNfcSessionDiagnosticEvent) => void,
   ): Promise<PluginListenerHandle>;
 }

@@ -1,5 +1,5 @@
 {
-  "extends": "@seigetag/typescript/base.json",
+  "extends": "@siegetag/typescript/base.json",
   "compilerOptions": {
     "outDir": "dist/esm",
     "declaration": true,

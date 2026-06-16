@@ -2,7 +2,7 @@ import { WebPlugin } from "@capacitor/core";
 
 import type { NfcAvailabilityStatus } from "./definitions";
 
-export class SeigetagNfcWeb extends WebPlugin {
+export class SiegetagNfcWeb extends WebPlugin {
   async isSupported(): Promise<{ supported: boolean; enabled?: boolean }> {
     throw this.unavailable("NFC is not available on web");
   }

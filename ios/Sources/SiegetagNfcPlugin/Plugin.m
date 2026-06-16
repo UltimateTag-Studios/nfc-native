@@ -1,6 +1,6 @@
 #import <Capacitor/Capacitor.h>
 
-CAP_PLUGIN(SeigetagNfcPlugin, "SeigetagNfc",
+CAP_PLUGIN(SiegetagNfcPlugin, "SiegetagNfc",
            CAP_PLUGIN_METHOD(isSupported, CAPPluginReturnPromise);
            CAP_PLUGIN_METHOD(getStatus, CAPPluginReturnPromise);
            CAP_PLUGIN_METHOD(showSettings, CAPPluginReturnPromise);

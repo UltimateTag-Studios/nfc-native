@@ -19,7 +19,7 @@ final class NfcSessionState {
     }
 
     let lock = NSLock()
-    let sessionQueue = DispatchQueue(label: "com.seigetag.nfc.session")
+    let sessionQueue = DispatchQueue(label: "com.siegetag.nfc.session")
 
     var connectedFamily: ConnectedFamily = .none
     var connectedNdefTag: NFCNDEFTag?

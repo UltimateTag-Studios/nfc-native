@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfc;
+package com.siegetag.plugins.nfc;
 
 import android.nfc.NfcAdapter;
 import com.getcapacitor.JSObject;
@@ -10,8 +10,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Capacitor bridge — NDEF-only session logic in {@link NfcSessionController}. */
-@CapacitorPlugin(name = "SeigetagNfc")
-public class SeigetagNfcPlugin extends Plugin {
+@CapacitorPlugin(name = "SiegetagNfc")
+public class SiegetagNfcPlugin extends Plugin {
 
     private final ExecutorService nfcExecutor = Executors.newSingleThreadExecutor();
     private NfcAdapter nfcAdapter;
@@ -25,7 +25,7 @@ public class SeigetagNfcPlugin extends Plugin {
                 new NfcSessionHost() {
                     @Override
                     public android.app.Activity getActivity() {
-                        return SeigetagNfcPlugin.this.getActivity();
+                        return SiegetagNfcPlugin.this.getActivity();
                     }
 
                     @Override

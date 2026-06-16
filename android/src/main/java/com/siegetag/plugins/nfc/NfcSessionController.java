@@ -1,4 +1,4 @@
-package com.seigetag.plugins.nfc;
+package com.siegetag.plugins.nfc;
 
 import android.content.Intent;
 import android.nfc.NfcAdapter;

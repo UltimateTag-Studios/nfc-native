@@ -1,5 +1,5 @@
 {
-  "name": "@seigetag/nfc-native",
+  "name": "@siegetag/nfc-native",
   "version": "0.0.0",
   "private": true,
   "description": "Capacitor plugin for NDEF-only NFC-A and NFC-V sessions",
@@ -13,7 +13,7 @@
     "dist/",
     "ios/Sources",
     "Package.swift",
-    "SeigetagNfc.podspec"
+    "SiegetagNfc.podspec"
   ],
   "scripts": {
     "build": "tsc && rollup -c rollup.config.mjs",
@@ -32,7 +32,7 @@
     "@capacitor/core": "^8.1.0",
     "@capacitor/ios": "^8.1.0",
     "@rollup/plugin-node-resolve": "^16.0.0",
-    "@seigetag/typescript": "workspace:*",
+    "@siegetag/typescript": "workspace:*",
     "rollup": "^4.30.1",
     "typescript": "~5.9.3"
   },

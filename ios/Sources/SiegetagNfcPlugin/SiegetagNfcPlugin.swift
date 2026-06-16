@@ -2,10 +2,10 @@ import Capacitor
 import Foundation
 import UIKit
 
-@objc(SeigetagNfcPlugin)
-public class SeigetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "SeigetagNfcPlugin"
-    public let jsName = "SeigetagNfc"
+@objc(SiegetagNfcPlugin)
+public class SiegetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "SiegetagNfcPlugin"
+    public let jsName = "SiegetagNfc"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isSupported", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getStatus", returnType: CAPPluginReturnPromise),
@@ -61,7 +61,7 @@ public class SeigetagNfcPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-extension SeigetagNfcPlugin: NfcSessionHost {
+extension SiegetagNfcPlugin: NfcSessionHost {
     func notifyTagDiscovered(_ event: [String: Any]) {
         notifyListeners("tagDiscovered", data: event)
     }
