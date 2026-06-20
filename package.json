@@ -1,22 +1,39 @@
 {
   "name": "@siegetag/nfc-native",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "Capacitor plugin for NDEF-only NFC-A and NFC-V sessions",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UltimateTag-Studios/nfc-native.git"
+  },
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/plugin.cjs.js",
+      "default": "./dist/esm/index.js"
+    }
+  },
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
-  "types": "dist/esm/index.d.ts",
+  "types": "./src/index.ts",
   "files": [
+    "LICENSE",
+    "README.md",
     "android/src/main/",
     "android/build.gradle",
     "dist/",
     "ios/Sources",
     "Package.swift",
-    "SiegetagNfc.podspec"
+    "SiegetagNfc.podspec",
+    "src"
   ],
   "scripts": {
     "build": "tsc && rollup -c rollup.config.mjs",
+    "prepare": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -32,7 +49,6 @@
     "@capacitor/core": "^8.1.0",
     "@capacitor/ios": "^8.1.0",
     "@rollup/plugin-node-resolve": "^16.0.0",
-    "@siegetag/typescript": "workspace:*",
     "rollup": "^4.30.1",
     "typescript": "~5.9.3"
   },

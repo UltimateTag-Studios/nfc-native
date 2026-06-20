@@ -1,12 +1,23 @@
 {
-  "extends": "@siegetag/typescript/base.json",
+  "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
+    "esModuleInterop": true,
+    "noErrorTruncation": true,
+    "skipLibCheck": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "allowJs": true,
+    "resolveJsonModule": true,
+    "moduleDetection": "force",
+    "isolatedModules": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
     "outDir": "dist/esm",
     "declaration": true,
     "declarationMap": true,
-    "noEmit": false,
-    "module": "ESNext",
-    "moduleResolution": "Bundler"
+    "noEmit": false
   },
   "include": ["src"]
 }
