@@ -2,6 +2,7 @@
   "name": "@siegetag/nfc-native",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.22.0",
   "license": "AGPL-3.0-or-later",
   "description": "Capacitor plugin for NDEF-only NFC-A and NFC-V sessions",
   "repository": {
@@ -22,6 +23,7 @@
   "types": "./src/index.ts",
   "files": [
     "LICENSE",
+    "package.json",
     "README.md",
     "android/src/main/",
     "android/build.gradle",
